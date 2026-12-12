@@ -1,0 +1,9 @@
+data/raw/
+data/events.jsonl
+
+.terraform/
+*.tfstate*
+*.tfvars
+.env
+__pycache__/
+.venv/

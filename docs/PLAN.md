@@ -1,0 +1,65 @@
+# Build plan
+
+Eight phases, no fixed dates. Do one phase at a time, check it passes, then move on. Commit small and often. If a phase runs long, let it: a finished smaller project beats a half-built big one.
+
+## Phase 0: Setup
+- [ ] Laptop needs only VS Code with the Dev Containers extension, Docker Desktop and Git
+- [ ] Create the public GitHub repo `telemetry-platform-demo` and push this folder
+- [ ] Open the folder in the dev container (`.devcontainer/` uses the `ghcr.io/advay97/devbox` image). kind, kubectl, helm, terraform, terragrunt, gcloud, the ArgoCD CLI and Trivy are already inside. Python packages go in `.venv`
+- [ ] Make a GitHub Project board, one card per phase
+- [ ] Run `scripts/fetch_data.py` one source at a time, check each file (install `datasets` into `.venv` first if you want the prompt dataset)
+
+Done when: `kind create cluster` works inside the container, `kubectl get nodes` shows it, data files exist in `data/raw/`, and the first commit is pushed.
+
+## Phase 1: The app
+- [ ] `app/generator`: reads data, makes events, sends them to the scorer over HTTP
+- [ ] `app/scorer`: `/healthz`, `/metrics`, `/events` endpoint, scoring rules from the brief
+- [ ] Unit tests for the scoring rules, including false-positive checks
+- [ ] A Dockerfile for each service and a `docker compose` file
+
+Done when: `docker compose up` runs both services, the metrics counters go up, and the tests pass.
+
+## Phase 2: Kubernetes and Helm
+- [ ] Helm chart in `charts/radar`, deploy to kind
+- [ ] Readiness and liveness probes, CPU and memory limits, a horizontal autoscaler
+- [ ] Break things on purpose: a tiny memory limit, a bad image tag, a killed pod. Write what you saw and how you found it in `docs/break-fix-log.md`
+
+Done when: each failure can be explained from `kubectl describe` and the logs.
+
+## Phase 3: ArgoCD and GitOps
+- [ ] Install ArgoCD in kind
+- [ ] App of apps in `gitops/`
+- [ ] Change a value in Git and watch the sync. Roll a bad change back with Git, not kubectl
+
+Done when: `kubectl apply` is never run by hand for the app.
+
+## Phase 4: CI/CD with GitHub Actions
+- [ ] Lint, test, build, scan with Trivy, push the image to GitHub Container Registry, update the image tag in `gitops/`
+- [ ] Optional: mirror to GitLab with a small `.gitlab-ci.yml`, to show the same pipeline on a second CI system
+
+Done when: a code change reaches a running pod with no manual steps.
+
+## Phase 5: Observability and SRE habits
+- [ ] Prometheus and Grafana via Helm, one dashboard (request rate, errors, latency, SLO status)
+- [ ] SLO and alert rules in `observability/`
+- [ ] Inject a failure, let the alert fire, fix it, write `docs/postmortems/001.md`
+
+Done when: the postmortem can be walked through in about three minutes.
+
+## Phase 6: Cloud with Terraform and Terragrunt
+- [ ] FIRST: set a billing alert on the GCP project
+- [ ] Type the first Terraform module yourself (a VPC). Claude Code reviews it afterwards
+- [ ] Modules: vpc, gke, iam, pubsub, bigquery. Terragrunt dev and prod folders, so one module serves both
+- [ ] No Bigtable (no free tier), BigQuery does the storage. One cluster only. Do not click Upgrade on the trial
+- [ ] Optional small AWS module (S3 plus IAM), to show the same module style on a second cloud
+- [ ] Apply once, deploy through ArgoCD, take screenshots, run `terraform destroy` the same day
+
+Done when: the destroy finished clean and the bill reads about zero.
+
+## Phase 7: Polish and field guide
+- [ ] Write `docs/FIELD_GUIDE.md` from the template, with real numbers and screenshots
+- [ ] Build the interactive field guide in `docs/field-guide/` following `docs/field-guide/BLUEPRINT.md`. Propose the chapter list first and wait for approval
+- [ ] README: what it is, a picture, how to run it, what I learned, what is next
+- [ ] Turn on GitHub Pages for the guide, or pin the repo on the profile
+
+Done when: a stranger can run the project from the README in five commands.

@@ -3,11 +3,11 @@
 Eight phases, no fixed dates. Do one phase at a time, check it passes, then move on. Commit small and often. If a phase runs long, let it: a finished smaller project beats a half-built big one.
 
 ## Phase 0: Setup
-- [ ] Laptop needs only VS Code with the Dev Containers extension, Docker Desktop and Git
-- [ ] Create the public GitHub repo `telemetry-platform-demo` and push this folder
-- [ ] Open the folder in the dev container (`.devcontainer/` uses the `ghcr.io/advay97/devbox` image). kind, kubectl, helm, terraform, terragrunt, gcloud, the ArgoCD CLI and Trivy are already inside. Python packages go in `.venv`
-- [ ] Make a GitHub Project board, one card per phase
-- [ ] Run `scripts/fetch_data.py` one source at a time, check each file (install `datasets` into `.venv` first if you want the prompt dataset)
+- [x] Laptop needs only VS Code with the Dev Containers extension, Docker Desktop and Git
+- [x] Create the public GitHub repo `telemetry-platform-demo` and push this folder
+- [x] Open the folder in the dev container (`.devcontainer/` uses the `ghcr.io/advay97/devbox` image). kind, kubectl, helm, terraform, terragrunt, gcloud, the ArgoCD CLI and Trivy are already inside. Python packages go in `.venv`
+- [x] Make a GitHub Project board, one card per phase
+- [x] Run `scripts/fetch_data.py` one source at a time, check each file (install `datasets` into `.venv` first if you want the prompt dataset)
 
 Done when: `kind create cluster` works inside the container, `kubectl get nodes` shows it, data files exist in `data/raw/`, and the first commit is pushed.
 

@@ -12,7 +12,7 @@ Skipped on purpose: OpenPhish (site blocks automated fetching), PhishTank (needs
 
 ## How the data gets in
 1. `python scripts/fetch_data.py` downloads each publisher's official file or API link. No HTML scraping.
-2. It keeps the top 5,000 popular domains and up to 5,000 active phishing domains in `data/raw/`.
+2. It keeps the top 5,000 popular domains and up to 5,000 active phishing domains (picked at random with a fixed seed, because the source list is sorted) in `data/raw/`.
 3. `python scripts/gen_events.py --n 2000 --out data/events.jsonl` builds fake events.
 
 Notes

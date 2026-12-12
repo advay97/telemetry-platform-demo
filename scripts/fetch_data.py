@@ -2,7 +2,7 @@
 Nothing here is scraped from HTML pages. Every source publishes a file or an API on purpose.
 Usage: python scripts/fetch_data.py   (optional: export URLHAUS_AUTH_KEY=...)
 """
-import io, os, sys, urllib.request, zipfile
+import io, os, random, sys, urllib.request, zipfile
 
 RAW = os.path.join(os.path.dirname(__file__), "..", "data", "raw")
 os.makedirs(RAW, exist_ok=True)
@@ -30,7 +30,9 @@ def phishing_db():
     base = "https://raw.githubusercontent.com/Phishing-Database/Phishing.Database/{}/phishing-domains-ACTIVE.txt"
     for branch in ("master", "main"):
         try:
-            lines = get(base.format(branch)).decode().splitlines()[:5000]
+            lines = get(base.format(branch)).decode().splitlines()
+            random.Random(42).shuffle(lines)  # source is sorted, so shuffle (fixed seed) before taking 5000
+            lines = lines[:5000]
             save("phishing_domains_active.txt", "\n".join(lines).encode())
             return
         except Exception as e:

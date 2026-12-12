@@ -1,0 +1,2 @@
+# Keep Linux line endings so scripts work inside the dev container
+* text=auto eol=lf

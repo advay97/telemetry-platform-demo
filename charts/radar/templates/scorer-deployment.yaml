@@ -1,0 +1,22 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ .Release.Name }}-scorer
+  labels:
+    app: scorer
+spec:
+  replicas: {{ .Values.scorer.replicas }}
+  selector:
+    matchLabels:
+      app: scorer
+  template:
+    metadata:
+      labels:
+        app: scorer
+    spec:
+      containers:
+        - name: scorer
+          image: "{{ .Values.scorer.image.repository }}:{{ .Values.scorer.image.tag }}"
+          imagePullPolicy: {{ .Values.scorer.image.pullPolicy }}
+          ports:
+            - containerPort: {{ .Values.scorer.port }}

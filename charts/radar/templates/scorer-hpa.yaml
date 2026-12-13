@@ -1,0 +1,20 @@
+{{- if .Values.scorer.autoscaling.enabled }}
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: {{ .Release.Name }}-scorer
+spec:
+  scaleTargetRef:
+    apiVersion: apps/v1
+    kind: Deployment
+    name: {{ .Release.Name }}-scorer
+  minReplicas: {{ .Values.scorer.autoscaling.minReplicas }}
+  maxReplicas: {{ .Values.scorer.autoscaling.maxReplicas }}
+  metrics:
+    - type: Resource
+      resource:
+        name: cpu
+        target:
+          type: Utilization
+          averageUtilization: {{ .Values.scorer.autoscaling.targetCPUUtilization }}
+{{- end }}

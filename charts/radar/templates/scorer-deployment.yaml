@@ -5,7 +5,9 @@ metadata:
   labels:
     app: scorer
 spec:
+  {{- if not .Values.scorer.autoscaling.enabled }}
   replicas: {{ .Values.scorer.replicas }}
+  {{- end }}
   selector:
     matchLabels:
       app: scorer

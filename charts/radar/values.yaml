@@ -1,6 +1,13 @@
 # Settings you can change without touching the templates.
 scorer:
   replicas: 1
+  # Autoscaling: when enabled, the HPA owns the replica count and the
+  # "replicas" line above is ignored by the Deployment.
+  autoscaling:
+    enabled: true
+    minReplicas: 1
+    maxReplicas: 4
+    targetCPUUtilization: 70   # percent of the CPU *request*
   port: 8000
   image:
     repository: radar-scorer

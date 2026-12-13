@@ -55,7 +55,6 @@ Done when: the postmortem can be walked through in about three minutes.
 - [ ] Modules: vpc, gke, iam, pubsub, bigquery. Terragrunt dev and prod folders, so one module serves both
 - [ ] No Bigtable (no free tier), BigQuery does the storage. One cluster only. Do not click Upgrade on the trial
 - [ ] A Cloud Storage bucket module, and a read-only identity for it through the iam module and Workload Identity (no stored keys). Publish the real lists to the bucket, then switch the chart from the ConfigMap to an init container that copies them from the bucket. Check the Cloud Storage free tier first
-- [ ] Optional small AWS module (S3 plus IAM), to show the same module style on a second cloud
 - [ ] Apply once, deploy through ArgoCD, take screenshots, run `terraform destroy` the same day
 
 Done when: the destroy finished clean and the bill reads about zero.

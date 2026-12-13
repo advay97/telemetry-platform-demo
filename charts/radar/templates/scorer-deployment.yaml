@@ -20,3 +20,31 @@ spec:
           imagePullPolicy: {{ .Values.scorer.image.pullPolicy }}
           ports:
             - containerPort: {{ .Values.scorer.port }}
+          env:
+            - name: PHISHING_FILE
+              value: {{ .Values.lists.mountPath }}/phishing_domains_active.txt
+            - name: INJECTIONS_FILE
+              value: {{ .Values.lists.mountPath }}/prompt_injections.jsonl
+          volumeMounts:
+            - name: lists
+              mountPath: {{ .Values.lists.mountPath }}
+              readOnly: true
+          readinessProbe:
+            httpGet:
+              path: /healthz
+              port: {{ .Values.scorer.port }}
+            periodSeconds: 5
+            failureThreshold: 3
+          livenessProbe:
+            httpGet:
+              path: /healthz
+              port: {{ .Values.scorer.port }}
+            initialDelaySeconds: 10
+            periodSeconds: 10
+            failureThreshold: 3
+          resources:
+            {{- toYaml .Values.scorer.resources | nindent 12 }}
+      volumes:
+        - name: lists
+          configMap:
+            name: {{ .Release.Name }}-lists

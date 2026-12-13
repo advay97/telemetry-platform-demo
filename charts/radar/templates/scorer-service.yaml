@@ -1,0 +1,13 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ .Release.Name }}-scorer
+  labels:
+    app: scorer
+spec:
+  selector:
+    app: scorer
+  ports:
+    - name: http
+      port: {{ .Values.scorer.port }}
+      targetPort: {{ .Values.scorer.port }}

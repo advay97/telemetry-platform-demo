@@ -1,0 +1,72 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ .Release.Name }}-generator
+  labels:
+    app: generator
+spec:
+  replicas: {{ .Values.generator.replicas }}
+  selector:
+    matchLabels:
+      app: generator
+  template:
+    metadata:
+      labels:
+        app: generator
+    spec:
+      initContainers:
+        # Runs first and must finish before the main container starts.
+        - name: wait-for-scorer
+          image: "{{ .Values.generator.image.repository }}:{{ .Values.generator.image.tag }}"
+          imagePullPolicy: {{ .Values.generator.image.pullPolicy }}
+          command: ["python", "-c"]
+          args:
+            - |
+              import time, urllib.request
+              url = "http://{{ .Release.Name }}-scorer:{{ .Values.scorer.port }}/healthz"
+              while True:
+                  try:
+                      urllib.request.urlopen(url, timeout=2)
+                      break
+                  except Exception as e:
+                      print("waiting for scorer:", e, flush=True)
+                      time.sleep(2)
+              print("scorer is up", flush=True)
+      containers:
+        - name: generator
+          image: "{{ .Values.generator.image.repository }}:{{ .Values.generator.image.tag }}"
+          imagePullPolicy: {{ .Values.generator.image.pullPolicy }}
+          ports:
+            - containerPort: {{ .Values.generator.metricsPort }}
+          env:
+            - name: SCORER_URL
+              value: http://{{ .Release.Name }}-scorer:{{ .Values.scorer.port }}/events
+            - name: RATE
+              value: {{ .Values.generator.rate | quote }}
+            - name: METRICS_PORT
+              value: {{ .Values.generator.metricsPort | quote }}
+            - name: TRANCO_FILE
+              value: {{ .Values.lists.mountPath }}/tranco_top5000.csv
+            - name: PHISHING_FILE
+              value: {{ .Values.lists.mountPath }}/phishing_domains_active.txt
+            - name: INJECTIONS_FILE
+              value: {{ .Values.lists.mountPath }}/prompt_injections.jsonl
+          volumeMounts:
+            - name: lists
+              mountPath: {{ .Values.lists.mountPath }}
+              readOnly: true
+          readinessProbe:
+            tcpSocket:
+              port: {{ .Values.generator.metricsPort }}
+            periodSeconds: 5
+          livenessProbe:
+            tcpSocket:
+              port: {{ .Values.generator.metricsPort }}
+            initialDelaySeconds: 10
+            periodSeconds: 10
+          resources:
+            {{- toYaml .Values.generator.resources | nindent 12 }}
+      volumes:
+        - name: lists
+          configMap:
+            name: {{ .Release.Name }}-lists

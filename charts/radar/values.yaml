@@ -6,3 +6,30 @@ scorer:
     repository: radar-scorer
     tag: "0.1.0"
     pullPolicy: IfNotPresent  # use the local copy if it is there
+  # Starting guesses. We measure real usage later and adjust.
+  resources:
+    requests:
+      cpu: 50m
+      memory: 64Mi
+    limits:
+      cpu: 250m
+      memory: 192Mi
+
+generator:
+  replicas: 1
+  rate: "5"          # events per second
+  metricsPort: 9100
+  image:
+    repository: radar-generator
+    tag: "0.1.0"
+    pullPolicy: IfNotPresent
+  resources:
+    requests:
+      cpu: 25m
+      memory: 32Mi
+    limits:
+      cpu: 100m
+      memory: 96Mi
+
+lists:
+  mountPath: /data  # where the lists appear inside the pods

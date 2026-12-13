@@ -12,11 +12,11 @@ Eight phases, no fixed dates. Do one phase at a time, check it passes, then move
 Done when: `kind create cluster` works inside the container, `kubectl get nodes` shows it, data files exist in `data/raw/`, and the first commit is pushed.
 
 ## Phase 1: The app
-- [ ] `app/generator`: reads data, makes events, sends them to the scorer over HTTP
-- [ ] `app/scorer`: `/healthz`, `/metrics`, `/events` endpoint, scoring rules from the brief
+- [x] `app/generator`: reads data, makes events, sends them to the scorer over HTTP
+- [x] `app/scorer`: `/healthz`, `/metrics`, `/events` endpoint, scoring rules from the brief
 - [x] Unit tests for the scoring rules, including false-positive checks
-- [ ] The scorer reads its list file paths from environment variables (for example `PHISHING_FILE`, `INJECTIONS_FILE`), so the files can be handed over differently later
-- [ ] A Dockerfile for each service and a `docker compose` file
+- [x] The scorer reads its list file paths from environment variables (for example `PHISHING_FILE`, `INJECTIONS_FILE`), so the files can be handed over differently later
+- [x] A Dockerfile for each service and a `docker compose` file
 
 Done when: `docker compose up` runs both services, the metrics counters go up, and the tests pass.
 

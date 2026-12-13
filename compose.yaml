@@ -1,0 +1,33 @@
+# Run the whole thing on a laptop:  docker compose up --build
+# The list files are not in the images (data/raw is not in Git), so they are mounted read-only.
+services:
+  scorer:
+    build: ./app/scorer
+    ports:
+      - "8000:8000"
+    environment:
+      PHISHING_FILE: /data/phishing_domains_active.txt
+      INJECTIONS_FILE: /data/prompt_injections.jsonl
+    volumes:
+      - ./data/raw:/data:ro
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/healthz')"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+
+  generator:
+    build: ./app/generator
+    depends_on:
+      scorer:
+        condition: service_healthy
+    ports:
+      - "9100:9100"
+    environment:
+      SCORER_URL: http://scorer:8000/events
+      RATE: "5"
+      TRANCO_FILE: /data/tranco_top5000.csv
+      PHISHING_FILE: /data/phishing_domains_active.txt
+      INJECTIONS_FILE: /data/prompt_injections.jsonl
+    volumes:
+      - ./data/raw:/data:ro

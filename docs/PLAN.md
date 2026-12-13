@@ -14,13 +14,15 @@ Done when: `kind create cluster` works inside the container, `kubectl get nodes`
 ## Phase 1: The app
 - [ ] `app/generator`: reads data, makes events, sends them to the scorer over HTTP
 - [ ] `app/scorer`: `/healthz`, `/metrics`, `/events` endpoint, scoring rules from the brief
-- [ ] Unit tests for the scoring rules, including false-positive checks
+- [x] Unit tests for the scoring rules, including false-positive checks
+- [ ] The scorer reads its list file paths from environment variables (for example `PHISHING_FILE`, `INJECTIONS_FILE`), so the files can be handed over differently later
 - [ ] A Dockerfile for each service and a `docker compose` file
 
 Done when: `docker compose up` runs both services, the metrics counters go up, and the tests pass.
 
 ## Phase 2: Kubernetes and Helm
 - [ ] Helm chart in `charts/radar`, deploy to kind
+- [ ] Get the phishing list and injection examples to the scorer in the cluster (a ConfigMap or a mounted volume). `data/raw/` is gitignored, so the files are not in the image. Decide which, and write down why
 - [ ] Readiness and liveness probes, CPU and memory limits, a horizontal autoscaler
 - [ ] Break things on purpose: a tiny memory limit, a bad image tag, a killed pod. Write what you saw and how you found it in `docs/break-fix-log.md`
 

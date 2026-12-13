@@ -22,7 +22,8 @@ Done when: `docker compose up` runs both services, the metrics counters go up, a
 
 ## Phase 2: Kubernetes and Helm
 - [ ] Helm chart in `charts/radar`, deploy to kind
-- [ ] Get the phishing list and injection examples to the scorer in the cluster (a ConfigMap or a mounted volume). `data/raw/` is gitignored, so the files are not in the image. Decide which, and write down why
+- [ ] Get the lists to the pods without real data in Git: `scripts/make_sample_lists.py` writes small synthetic lists into `charts/radar/files/`, and the chart turns them into a ConfigMap mounted at `/data` in both services. The real lists stay on the laptop (compose). Real data in the cluster comes in Phase 6 through a bucket
+- [ ] Init container on the generator that waits until the scorer answers `/healthz`, then break it on purpose and read the `Init:0/1` state
 - [ ] Readiness and liveness probes, CPU and memory limits, a horizontal autoscaler
 - [ ] Break things on purpose: a tiny memory limit, a bad image tag, a killed pod. Write what you saw and how you found it in `docs/break-fix-log.md`
 
@@ -53,6 +54,7 @@ Done when: the postmortem can be walked through in about three minutes.
 - [ ] Type the first Terraform module yourself (a VPC). Claude Code reviews it afterwards
 - [ ] Modules: vpc, gke, iam, pubsub, bigquery. Terragrunt dev and prod folders, so one module serves both
 - [ ] No Bigtable (no free tier), BigQuery does the storage. One cluster only. Do not click Upgrade on the trial
+- [ ] A Cloud Storage bucket module, and a read-only identity for it through the iam module and Workload Identity (no stored keys). Publish the real lists to the bucket, then switch the chart from the ConfigMap to an init container that copies them from the bucket. Check the Cloud Storage free tier first
 - [ ] Optional small AWS module (S3 plus IAM), to show the same module style on a second cloud
 - [ ] Apply once, deploy through ArgoCD, take screenshots, run `terraform destroy` the same day
 

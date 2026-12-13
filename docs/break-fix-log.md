@@ -1,0 +1,197 @@
+# Break and fix log
+
+Each entry: what I saw, how I found the cause, what fixed it, and what I
+would do differently. Everything here happened on the local kind cluster.
+
+## 1. metrics-server stuck in ContainerCreating
+
+**What I saw.** After `helm install metrics-server`, the rollout timed out
+and `kubectl top pods` said `Metrics API not available`. The pod sat in
+`ContainerCreating` for more than 6 minutes.
+
+**How I found it.** `kubectl describe pod` showed only two events: the pod
+was scheduled, then `Pulling image ...`. Nothing after that, no error. The
+logs said the container was still waiting to start. A `curl` from inside the
+kind node returned `HTTP/2 401` from the registry, which means the node could
+reach it. Measuring `/var/lib/containerd` twice, 20 seconds apart, showed
+1332 MB then 1333 MB, so nothing was downloading.
+
+**What did not work.** `docker pull` on my side worked fine, but
+`kind load docker-image` and `kind load image-archive` both failed with
+`content digest ... not found`. This image is published for several CPU
+types, and the load path choked on that. My own images loaded fine because
+I built them locally for one platform.
+
+**Fix.** Restarting containerd inside the node
+(`docker exec radar-control-plane systemctl restart containerd`) cleared the
+stall. The pull then finished and the pod became ready. My best guess is that
+the failed import attempts left containerd stuck, but I did not prove that.
+
+**Lesson.** A pod that sits in `ContainerCreating` with a `Pulling` event
+and nothing else is a download problem, not a config problem. Measure whether
+bytes are still moving before deciding it is slow.
+
+## 2. helm upgrade kept an old --set value
+
+**What I saw.** I raised the generator rate for a load test with
+`helm upgrade radar charts/radar --set generator.rate=50`. Later I ran a plain
+`helm upgrade radar charts/radar` expecting the rate to go back to 5. CPU
+stayed high and the autoscaler never scaled down.
+
+**How I found it.** `kubectl get deploy radar-generator -o jsonpath=...`
+printed `RATE` as 50, and the generator pod was still the old one.
+`helm get values radar` listed `generator: rate: 50` under USER-SUPPLIED
+VALUES. This is Helm v4.3.3, and it kept the earlier override.
+
+**Fix.** `helm upgrade radar charts/radar --reset-values`, then
+`helm get values radar` printed `null`.
+
+**Lesson.** A `--set` on a live release is state that exists only in the
+cluster. The file in Git said 5 while the cluster ran 50. Check
+`helm get values` after any manual override. This is the same hidden-state
+problem that ArgoCD in Phase 3 is meant to remove. I had also assumed the
+older Helm 3 behaviour without checking the version, which was my mistake.
+
+## 3. Autoscaler timing
+
+**What I saw.** After raising the rate to 50 events per second, the first
+HPA reading was 42% of the CPU request, below the 70% target. Fifteen seconds
+later it read 140%.
+
+**How I found it.** `kubectl get hpa -w`. The early number averaged over a
+window that still included the quiet period before the generator restarted.
+The scorer went from 1 to 2 pods, then to 3, and the load per pod fell to
+about 50 to 58%. `kubectl describe hpa` listed the two `SuccessfulRescale`
+events, and their ages matched the pod ages.
+
+**Scale down.** After I put the rate back to 5, usage fell to about 9 to 10%
+across 3 pods within a minute, but the pod count stayed at 3 for roughly
+4 to 5 minutes, then went 3, 2, 1. At 1 pod the reading was 20%, the same as
+the starting reading at 5 events per second.
+
+**Lesson.** The first number after a change is not the real number. Wait a
+couple of readings before judging. The slow scale-down is deliberate, so
+it does not flap.
+
+## 4. Memory limit too small (OOMKilled)
+
+**What I did.** On purpose, I lowered the scorer's memory to a 10Mi request
+and a 20Mi limit with `kubectl set resources`. Its normal use is about 37 to
+38Mi (from `kubectl top pods`). My first try, a 20Mi limit with the old 64Mi
+request, was refused by the API server before anything ran, because a limit
+cannot be lower than the request.
+
+**What I saw.** The new pod went `Running`, then `OOMKilled` within 3 seconds,
+then `CrashLoopBackOff`. The wait between restarts kept growing. After about
+15 minutes it had restarted 7 times.
+
+**How I found it.** `kubectl describe pod` showed `Last State: Terminated`,
+`Reason: OOMKilled`, `Exit Code: 137`, started 05:58:32 and finished 05:58:34.
+Exit code 137 is 128 plus 9, the kill signal.
+
+**What stayed up.** The old pod kept running the whole time with 0 restarts.
+A rolling update only removes the old pod after the new one is ready, and the
+new one never was. The bad change did not take the service down.
+
+**Lesson.** A CPU limit slows a container down. A memory limit kills it.
+Set limits from measured use, with headroom.
+
+## 5. helm upgrade refused to undo a manual change
+
+**What I saw.** I ran `helm upgrade radar charts/radar` to put the memory
+values back. It failed with `conflict occurred while applying object ...
+conflicts with "kubectl-set"`, listing `limits.memory` and `requests.memory`.
+Nothing was reverted. `helm history` recorded revision 8 as `failed`.
+
+**Cause.** Helm 4 uses server-side apply, which tracks which tool owns each
+field. `kubectl set resources` had become the owner of the two memory fields,
+and Kubernetes would not let Helm take them back without being told to.
+
+**Fix.** `helm upgrade radar charts/radar --force-conflicts`. I found the
+flag name in `helm upgrade --help` and not from memory. Afterwards the
+Deployment showed 192Mi and 64Mi again, and `helm history` showed revision 9
+as `deployed`. I had also predicted that a plain upgrade would work, which
+was wrong.
+
+**Lesson.** Do not change a Helm-managed object by hand. If it happens, Helm
+may refuse to fix it, and the error tells you who owns the field. In Phase 3,
+ArgoCD will also own these fields, so a manual `kubectl` change there will
+fight the sync.
+
+## 6. Image tag that does not exist (ErrImagePull, ImagePullBackOff)
+
+**What I did.** On purpose, through Helm:
+`helm upgrade radar charts/radar --set scorer.image.tag=9.9.9`.
+
+**What I saw.** Helm printed `STATUS: deployed` and `Upgrade complete`, but
+the new pod went `ContainerCreating`, `ErrImagePull`, then `ImagePullBackOff`
+and kept alternating. The old pod stayed `Running` with 0 restarts.
+
+**How I found it.** `kubectl describe pod <name>`, Events section:
+`Failed to pull image "radar-scorer:9.9.9" ... "docker.io/library/radar-scorer:9.9.9":
+pull access denied, repository does not exist or may require authorization`.
+The image name has no registry in front, so Kubernetes added
+`docker.io/library/` itself. `ErrImagePull` is the moment a pull fails and
+`ImagePullBackOff` is the growing wait before the next try. The same
+message appears for a missing tag, a typo, or a private repo, so the text
+alone does not say which. It was a network refusal, not a stall: the registry
+answered every attempt quickly, unlike the metrics-server case where nothing
+came back at all.
+
+**Fix.** `helm rollback radar 9`. This created revision 11 as a copy of
+revision 9 and left revision 10 in the history. `helm get values` showed
+`null` afterwards.
+
+**Lessons.**
+- A green `helm upgrade` only means the objects were accepted. Add `--wait`
+  in CI so a release with unhealthy pods fails the pipeline.
+- The same error appears when the tag is right but the image was never
+  loaded into kind with `kind load docker-image`.
+
+## 7. Killing the only scorer pod
+
+**What I did.** With one scorer pod and the generator running at 5 events per
+second, I ran `kubectl delete pod -l app=scorer --wait=false`.
+
+**What I saw.** The old pod went `Terminating` and, in the same second, a new
+pod was created by the same ReplicaSet (same hash in the name, new random
+suffix). It reached `Running` after 1 second but only `1/1` ready after about
+6 seconds. The old pod ended as `Completed`, a clean shutdown.
+
+**What it cost.** The generator log showed 9 `Connection refused` lines and
+1 `timed out`. Its counter read `ok 13890` and `error 10`, so 10 events were
+lost, about 0.07%. The generator does not retry or catch up, so they are gone.
+The one timeout probably held the sender for its full 5 second timeout, which
+fits the roughly 6 second gap, but I did not measure that.
+
+**Lesson.** Kubernetes recreates a deleted pod by itself, but a service with
+one replica has a short hole while the new one becomes ready. A second
+replica, a client retry, or both would close it. This is something to decide
+when we set the SLO in Phase 4: either run at least 2 scorer replicas, or
+accept and measure a small loss during restarts.
+
+## 8. Init container waiting for a scorer that is not there
+
+**What I did.** `kubectl scale deployment radar-scorer --replicas=0`, then
+deleted the generator pod so a new one had to start.
+
+**What I saw.** The new generator pod sat at `Init:0/1` (0 of 1 init
+containers finished). The main container never started. It stayed that way
+for about 2 minutes 23 seconds.
+
+**How I found it.** `kubectl logs deploy/radar-generator -c wait-for-scorer`
+showed `waiting for scorer: ... Connection refused` every 2 seconds. The
+Service name resolved, so the problem was not DNS. It had no pod behind it. A
+missing Service would give a name lookup error instead.
+
+**Fix.** `kubectl scale deployment radar-scorer --replicas=1`. The scorer was
+ready about 7 seconds later, and the generator went `PodInitializing`, then
+`Running`, then `1/1` on its own. The init log ended with `scorer is up`.
+The autoscaler paused at zero replicas and read `22%/70%` again afterwards.
+
+**Compare with entry 7.** There, a running generator kept sending into the
+gap and lost 10 events. Here, a new generator never started sending, so
+nothing was lost.
+
+**Lesson.** `Init:0/1` is not an error. It means a startup dependency is not
+met yet. The init container's own log, selected with `-c`, says which one.

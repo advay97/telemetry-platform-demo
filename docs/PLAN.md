@@ -21,11 +21,11 @@ Done when: `kind create cluster` works inside the container, `kubectl get nodes`
 Done when: `docker compose up` runs both services, the metrics counters go up, and the tests pass.
 
 ## Phase 2: Kubernetes and Helm
-- [ ] Helm chart in `charts/radar`, deploy to kind
-- [ ] Get the lists to the pods without real data in Git: `scripts/make_sample_lists.py` writes small synthetic lists into `charts/radar/files/`, and the chart turns them into a ConfigMap mounted at `/data` in both services. The real lists stay on the laptop (compose). Real data in the cluster comes in Phase 6 through a bucket
-- [ ] Init container on the generator that waits until the scorer answers `/healthz`, then break it on purpose and read the `Init:0/1` state
-- [ ] Readiness and liveness probes, CPU and memory limits, a horizontal autoscaler
-- [ ] Break things on purpose: a tiny memory limit, a bad image tag, a killed pod. Write what you saw and how you found it in `docs/break-fix-log.md`
+- [x] Helm chart in `charts/radar`, deploy to kind
+- [x] Get the lists to the pods without real data in Git: `scripts/make_sample_lists.py` writes small synthetic lists into `charts/radar/files/`, and the chart turns them into a ConfigMap mounted at `/data` in both services. The real lists stay on the laptop (compose). Real data in the cluster comes in Phase 6 through a bucket
+- [x] Init container on the generator that waits until the scorer answers `/healthz`, then break it on purpose and read the `Init:0/1` state
+- [x] Readiness and liveness probes, CPU and memory limits, a horizontal autoscaler
+- [x] Break things on purpose: a tiny memory limit, a bad image tag, a killed pod. Write what you saw and how you found it in `docs/break-fix-log.md`
 
 Done when: each failure can be explained from `kubectl describe` and the logs.
 

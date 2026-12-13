@@ -20,3 +20,15 @@ Notes
 - `data/raw/` is in `.gitignore`. Commit scripts, not raw data.
 - Phishing entries are real bad domains. Text only. Never open them.
 - Credit the sources in the README.
+
+## How well the v1 rules work (measured)
+Run `python scripts/check_rules.py` to reproduce these numbers.
+
+| Check | Result |
+| --- | --- |
+| 2000 generated events, label vs truth | 2000 as expected (circular: the rules and the generator use the same lists) |
+| 399 normal prompts from the dataset, flagged as injection | 9 (2.3%) |
+| 399 normal prompts, flagged as a secret | 0 |
+| 263 injections scored with themselves left out | 110 caught (42%) |
+
+What this means. The rules are simple pattern matching. They catch injections that look like ones already known and miss many others. The 9 flagged normal prompts are mostly the clean half of a question that the dataset also uses inside an injection, so whole-text word overlap cannot tell them apart. Improving recall is a possible later task and is not needed for the platform work.

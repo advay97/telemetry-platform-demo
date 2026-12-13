@@ -7,3 +7,4 @@ data/events.jsonl
 .env
 __pycache__/
 .venv/
+.pytest_cache/

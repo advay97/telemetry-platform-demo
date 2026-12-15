@@ -1,0 +1,32 @@
+# metrics-server gives the cluster CPU and memory numbers, which the
+# autoscaler (HPA) in charts/radar needs. kind does not ship it.
+#
+# This one comes from a public Helm chart repo, not from this Git repo, and
+# the chart version is pinned (3.14.0, which installs metrics-server 0.9.0).
+#
+# KIND ONLY: --kubelet-insecure-tls skips a certificate check because kind's
+# kubelets use certificates the cluster does not trust. Do not use it on a real
+# cluster. GKE already has metrics-server built in, so this file will not be
+# used there (Phase 6).
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: metrics-server
+  namespace: argocd
+spec:
+  project: default
+  source:
+    repoURL: https://kubernetes-sigs.github.io/metrics-server/
+    chart: metrics-server
+    targetRevision: 3.14.0
+    helm:
+      valuesObject:
+        args:
+          - --kubelet-insecure-tls
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: kube-system
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true

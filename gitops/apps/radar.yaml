@@ -1,0 +1,24 @@
+# The radar app: ArgoCD renders the Helm chart in charts/radar and keeps the
+# result running in the "radar" namespace.
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: radar
+  namespace: argocd
+spec:
+  project: default
+  source:
+    repoURL: https://github.com/advay97/telemetry-platform-demo.git
+    targetRevision: main
+    path: charts/radar
+    helm:
+      releaseName: radar   # keeps the names we had: radar-scorer, radar-generator
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: radar
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=true   # make the radar namespace if it is missing

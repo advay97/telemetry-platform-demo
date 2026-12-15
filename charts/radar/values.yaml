@@ -24,7 +24,7 @@ scorer:
 
 generator:
   replicas: 1
-  rate: "10"          # events per second
+  rate: "5"          # events per second
   metricsPort: 9100
   image:
     repository: radar-generator

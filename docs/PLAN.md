@@ -30,9 +30,9 @@ Done when: `docker compose up` runs both services, the metrics counters go up, a
 Done when: each failure can be explained from `kubectl describe` and the logs.
 
 ## Phase 3: ArgoCD and GitOps
-- [ ] Install ArgoCD in kind
-- [ ] App of apps in `gitops/`
-- [ ] Change a value in Git and watch the sync. Roll a bad change back with Git, not kubectl
+- [x] Install ArgoCD in kind
+- [x] App of apps in `gitops/`
+- [x] Change a value in Git and watch the sync. Roll a bad change back with Git, not kubectl
 
 Done when: `kubectl apply` is never run by hand for the app.
 

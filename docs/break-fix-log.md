@@ -195,3 +195,77 @@ nothing was lost.
 
 **Lesson.** `Init:0/1` is not an error. It means a startup dependency is not
 met yet. The init container's own log, selected with `-c`, says which one.
+
+## 9. ArgoCD app Degraded because the autoscaler had no metrics
+
+**What I saw.** After ArgoCD deployed the radar app from Git, its health went
+`Progressing` and then `Degraded`, while both pods were `1/1 Running`.
+
+**How I found it.** `kubectl get hpa -n radar` showed `cpu: <unknown>/70%`.
+`kubectl describe hpa radar-scorer -n radar` showed `ScalingActive False` with
+`FailedGetResourceMetric ... the server could not find the requested resource
+(get pods.metrics.k8s.io)`. The cluster had been rebuilt and had no
+metrics-server. The pods were fine. One unhealthy object, the autoscaler,
+was enough to mark the whole app Degraded.
+
+**Fix.** Added `gitops/apps/metrics-server.yaml`, an ArgoCD Application that
+installs the pinned chart (3.14.0) with the kind-only flag
+`--kubelet-insecure-tls`. The root app found the new file by itself. Then
+`metrics-server` went Healthy, and `radar` went Healthy a little later. The
+HPA then read `cpu: 20%/70%`, the same as before.
+
+**Lesson.** ArgoCD judges an app by all its objects, not only its pods. Also,
+things installed by hand are lost when a cluster is rebuilt. Putting them in
+Git is what makes a rebuild repeatable. The kind-only flag must not be used on
+a real cluster.
+
+## 10. A bad change that is Synced but not healthy, undone with Git
+
+**What I did.** Changed the scorer image tag in `charts/radar/values.yaml` to
+`9.9.9`, committed and pushed, and pressed Refresh in ArgoCD.
+
+**What I saw.** The app went `OutOfSync` / `Healthy` (Git ahead of the
+cluster), then `Synced` / `Progressing`, and stayed there for the minutes I
+watched. It did not reach `Degraded` in that time. The new scorer pod was in
+`ImagePullBackOff`, and the old scorer pod kept running the whole time.
+
+**Meaning.** `Synced` only says the cluster matches Git. Git said 9.9.9, so
+it matched. It says nothing about whether the app works. Health is the second
+column.
+
+**Fix.** Through Git only: `git revert --no-edit HEAD`, then `git push`, then
+Refresh. The app went `OutOfSync`, `Synced`, `Healthy`. The original scorer
+pod had never stopped, so nothing new had to start. The bad commit stays in
+the history with the revert after it. I avoided `git reset`, which would
+rewrite pushed history.
+
+**Lesson.** With ArgoCD, a rollback is a Git commit. Fixing it with `kubectl`
+would just be undone from Git.
+
+## 11. Self-heal reverts a manual change
+
+**What I did.** `kubectl scale deployment radar-generator -n radar
+--replicas=3`, while Git says 1.
+
+**What I saw.** Two new generator pods appeared in `Init:0/1` and were
+`Terminating` within the same second. None reached `Running` in my output.
+The Application went `Synced`, `OutOfSync`, then `Synced` again.
+`spec.replicas` read `1` afterwards.
+
+**Lesson.** With `selfHeal: true`, a hand change does not last. Compare the
+Helm-only setup in entry 5, where a hand change stayed and then blocked the
+next upgrade.
+
+## 12. Small traps while setting up ArgoCD
+
+- Running `kubectl` in the Windows Git Bash terminal instead of the dev
+  container. It had no cluster settings, so it fell back to `localhost:8080`,
+  which was the ArgoCD port-forward, and failed on its self-signed
+  certificate. It never touched the cluster. Anything that talks to the
+  cluster goes in the container terminal.
+- A long command line was cut off right after `-f`, giving `flag needs an
+  argument: 'f' in -f`. Saving the file first and putting `-f <file>` at the
+  front of the command avoided it.
+- The browser could not open the ArgoCD page until the port-forward showed
+  `Handling connection for 8080`. `Forwarding from` only says the tunnel is
+  open. `Handling connection` means a request actually came through.

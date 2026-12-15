@@ -11,7 +11,7 @@ scorer:
   port: 8000
   image:
     repository: radar-scorer
-    tag: "9.9.9"
+    tag: "0.1.0"
     pullPolicy: IfNotPresent  # use the local copy if it is there
   # Starting guesses. We measure real usage later and adjust.
   resources:

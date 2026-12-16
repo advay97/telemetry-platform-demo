@@ -10,8 +10,8 @@ scorer:
     targetCPUUtilization: 70   # percent of the CPU *request*
   port: 8000
   image:
-    repository: radar-scorer
-    tag: "0.1.0"
+    repository: ghcr.io/advay97/radar-scorer
+    tag: "4a73041"
     pullPolicy: IfNotPresent  # use the local copy if it is there
   # Starting guesses. We measure real usage later and adjust.
   resources:
@@ -27,8 +27,8 @@ generator:
   rate: "5"          # events per second
   metricsPort: 9100
   image:
-    repository: radar-generator
-    tag: "0.1.0"
+    repository: ghcr.io/advay97/radar-generator
+    tag: "4a73041"
     pullPolicy: IfNotPresent
   resources:
     requests:

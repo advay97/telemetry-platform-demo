@@ -78,6 +78,9 @@ jobs:
       contents: read
       packages: write
     strategy:
+      # Push one image at a time. The first run, which creates the packages,
+      # was denied when both pushed together.
+      max-parallel: 1
       matrix:
         service: [scorer, generator]
     env:

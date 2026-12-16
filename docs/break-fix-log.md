@@ -301,3 +301,26 @@ finding can turn a green pipeline red without any change from me.
 - Searching for how to run Trivy turned up a public supply-chain incident
   involving its GitHub Action. That changed the plan: actions are now pinned
   to full commit hashes. See `DECISIONS.md`.
+
+## 15. First push to the container registry was denied
+
+**What I saw.** The first run of the publish job on `main` failed on both
+images. All the layers uploaded, then the registry answered `error from
+registry: denied` and nothing more. The scorer job showed the same error
+before it was cancelled because the generator had failed.
+
+**How I found it.** I first suspected the package setup. The package pages
+showed the opposite: both packages had been created, the source repository
+was linked and verified, and the repo had the Admin role under Manage Actions
+access. So the token and the label were fine. The two images were pushed at
+the same time and share base layers, so I suspected the first-time creation
+of the packages.
+
+**What fixed it.** Re-running the failed jobs passed, now that the packages
+existed. To avoid it happening again I added `max-parallel: 1`, so the two
+images are pushed one after the other.
+
+**What I would do differently.** I do not know the exact cause. The
+timing theory fits the evidence but I did not prove it. If it comes back, I
+would compare the first lines of the push log for both images.
+

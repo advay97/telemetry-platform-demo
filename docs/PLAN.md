@@ -37,10 +37,12 @@ Done when: each failure can be explained from `kubectl describe` and the logs.
 Done when: `kubectl apply` is never run by hand for the app.
 
 ## Phase 4: CI/CD with GitHub Actions
-- [ ] Lint, test, build, scan with Trivy, push the image to GitHub Container Registry, update the image tag in `gitops/`
+- [x] Test, build, scan with Trivy, push the images to GitHub Container Registry, update the image tag in `charts/radar/values.yaml` (the pipeline commits it, ArgoCD deploys it)
+- [ ] A real linter (ruff) once a version is pinned and checked. For now CI only checks that the Python files compile
 - [ ] Optional: mirror to GitLab with a small `.gitlab-ci.yml`, to show the same pipeline on a second CI system
 
 Done when: a code change reaches a running pod with no manual steps.
+Checked on 2026-12-15: about 5 minutes from merge to ready pods (about 2 in the pipeline, about 3 waiting for ArgoCD to notice the commit).
 
 ## Phase 5: Observability and SRE habits
 - [ ] Prometheus and Grafana via Helm, one dashboard (request rate, errors, latency, SLO status)
@@ -64,5 +66,6 @@ Done when: the destroy finished clean and the bill reads about zero.
 - [ ] Build the interactive field guide in `docs/field-guide/` following `docs/field-guide/BLUEPRINT.md`. Propose the chapter list first and wait for approval
 - [ ] README: what it is, a picture, how to run it, what I learned, what is next
 - [ ] Turn on GitHub Pages for the guide, or pin the repo on the profile
+- [ ] Branch ruleset for `main` (require pull requests and the CI checks), with a way for the pipeline's bot commit to get through
 
 Done when: a stranger can run the project from the README in five commands.

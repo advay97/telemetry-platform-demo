@@ -38,7 +38,7 @@ Done when: `kubectl apply` is never run by hand for the app.
 
 ## Phase 4: CI/CD with GitHub Actions
 - [x] Test, build, scan with Trivy, push the images to GitHub Container Registry, update the image tag in `charts/radar/values.yaml` (the pipeline commits it, ArgoCD deploys it)
-- [ ] A real linter (ruff) once a version is pinned and checked. For now CI only checks that the Python files compile
+- [x] A real linter (ruff 0.17.7, real-mistake rules only, set in `ruff.toml`), run in CI next to the tests
 - [ ] Optional: mirror to GitLab with a small `.gitlab-ci.yml`, to show the same pipeline on a second CI system
 
 Done when: a code change reaches a running pod with no manual steps.

@@ -1,5 +1,6 @@
 # CI: runs the unit tests and an image scan on every pull request and on every push to main.
-# It only reads the repo. It cannot write anything back.
+# Every job only reads the repo, except the publish job, which can also write
+# packages and only runs on pushes to main.
 # Third-party actions are pinned to full commit hashes (version in the comment).
 name: CI
 
@@ -64,3 +65,57 @@ jobs:
           severity: HIGH,CRITICAL
           ignore-unfixed: true
           exit-code: "1"
+
+  # Build, scan and push each image to the GitHub container registry.
+  # Runs only after a merge to main, never on pull requests.
+  publish:
+    needs: [test, scan]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    # The only job that can write packages.
+    permissions:
+      contents: read
+      packages: write
+    strategy:
+      matrix:
+        service: [scorer, generator]
+    env:
+      IMAGE: ghcr.io/${{ github.repository_owner }}/radar-${{ matrix.service }}
+      REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # Tag images with the first 7 characters of the commit hash.
+      - name: Set image tag
+        run: echo "TAG=${GITHUB_SHA::7}" >> "$GITHUB_ENV"
+
+      # The source label links the package to this repo from the first push.
+      - name: Build image
+        run: |
+          docker build \
+            --label "org.opencontainers.image.source=https://github.com/$REPO" \
+            -t "$IMAGE:$TAG" \
+            app/${{ matrix.service }}
+
+      # Scan the exact image that will be pushed.
+      - name: Scan image with Trivy
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          image-ref: ${{ env.IMAGE }}:${{ env.TAG }}
+          version: v0.70.0
+          scan-type: image
+          severity: HIGH,CRITICAL
+          ignore-unfixed: true
+          exit-code: "1"
+
+      - name: Log in to the registry
+        env:
+          TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          ACTOR: ${{ github.actor }}
+        run: echo "$TOKEN" | docker login ghcr.io -u "$ACTOR" --password-stdin
+
+      - name: Push image
+        run: docker push "$IMAGE:$TAG"

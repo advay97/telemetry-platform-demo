@@ -1,6 +1,6 @@
 # CI: runs the unit tests and an image scan on every pull request and on every push to main.
-# Every job only reads the repo, except the publish job, which can also write
-# packages and only runs on pushes to main.
+# Every job only reads the repo, except two that only run on pushes to main:
+# publish (can write packages) and update-tag (can write repo contents).
 # Third-party actions are pinned to full commit hashes (version in the comment).
 name: CI
 
@@ -122,3 +122,42 @@ jobs:
 
       - name: Push image
         run: docker push "$IMAGE:$TAG"
+
+  # Point the Helm chart at the images that were just pushed, so ArgoCD
+  # deploys them. The commit is made with the built-in token, which by design
+  # does not start another workflow run, so this cannot loop.
+  update-tag:
+    needs: publish
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    # The only job that can write to the repo.
+    permissions:
+      contents: write
+    # One at a time, so two quick merges cannot collide.
+    concurrency:
+      group: update-tag
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # Start from the latest main. The token stays available on purpose,
+          # because this job has to push.
+          ref: main
+
+      - name: Set image tags in the chart
+        env:
+          OWNER: ${{ github.repository_owner }}
+        run: python3 scripts/set_image_tags.py "$OWNER" "${GITHUB_SHA::7}"
+
+      - name: Commit and push
+        run: |
+          if git diff --quiet; then
+            echo "Chart already points at these images, nothing to commit."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add charts/radar/values.yaml
+          git commit -m "ci: deploy images ${GITHUB_SHA::7}"
+          git push origin HEAD:main

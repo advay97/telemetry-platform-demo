@@ -8,6 +8,12 @@ on:
   pull_request:
   push:
     branches: [main]
+    # A push that only changes docs or root-level Markdown files skips the
+    # whole pipeline. If any other file changed, it runs. Pull requests are
+    # not filtered, so they always run the full CI.
+    paths-ignore:
+      - 'docs/**'
+      - '*.md'
 
 # The token this workflow gets can only read repo contents.
 permissions:

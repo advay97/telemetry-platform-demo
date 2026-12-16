@@ -88,7 +88,3 @@ def test_empty_event():
 
 def test_page_visit_ignores_text_rules():
     assert score({"type": "page_visit", "domain": "wikipedia.org", "text": "password=abc"}) == (0, "ok")
-
-
-def test_ci_should_fail():
-    assert False

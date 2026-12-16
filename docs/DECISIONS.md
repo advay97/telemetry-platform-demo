@@ -52,4 +52,7 @@ That blocks merging if a branch rule later requires those checks on pull
 requests. The filter is only on the push trigger for that reason, and it must
 not be added to the pull request trigger once checks are required.
 
+Checked on 2026-12-15: a docs-only merge to `main` started no workflow run,
+and the pods kept their age.
+
 Source: GitHub's workflow syntax reference for `paths-ignore`.

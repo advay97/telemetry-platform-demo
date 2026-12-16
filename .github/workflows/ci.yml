@@ -1,4 +1,4 @@
-# CI: runs the unit tests on every pull request and on every push to main.
+# CI: runs the unit tests and an image scan on every pull request and on every push to main.
 # It only reads the repo. It cannot write anything back.
 # Third-party actions are pinned to full commit hashes (version in the comment).
 name: CI
@@ -35,3 +35,32 @@ jobs:
 
       - name: Run scorer tests
         run: python -m pytest app/scorer -v
+
+  # Build each image and scan it for known vulnerabilities. Nothing is pushed yet.
+  scan:
+    needs: test
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      # Keep going so we see the result for both images.
+      fail-fast: false
+      matrix:
+        service: [scorer, generator]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Build image
+        run: docker build -t radar-${{ matrix.service }}:ci app/${{ matrix.service }}
+
+      - name: Scan image with Trivy
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          image-ref: radar-${{ matrix.service }}:ci
+          version: v0.70.0
+          scan-type: image
+          # Fail the job on serious problems that already have a fix.
+          severity: HIGH,CRITICAL
+          ignore-unfixed: true
+          exit-code: "1"

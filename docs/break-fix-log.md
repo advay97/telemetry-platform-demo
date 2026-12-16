@@ -1,7 +1,8 @@
 # Break and fix log
 
 Each entry: what I saw, how I found the cause, what fixed it, and what I
-would do differently. Everything here happened on the local kind cluster.
+would do differently. Entries 1 to 12 happened on the local kind
+cluster. Later entries come from the CI pipeline.
 
 ## 1. metrics-server stuck in ContainerCreating
 
@@ -269,3 +270,34 @@ next upgrade.
 - The browser could not open the ArgoCD page until the port-forward showed
   `Handling connection for 8080`. `Forwarding from` only says the tunnel is
   open. `Handling connection` means a request actually came through.
+
+## 13. The first image scan failed on real findings
+
+**What I saw.** The first pull request with the Trivy scan went red on both
+the scorer and the generator. The job built the image, and the scan step
+exited with code 1.
+
+**How I found it.** The end of the scan log had a table. It said `Total: 9
+(HIGH: 9, CRITICAL: 0)`, all in the operating system layer of the base image
+(Debian 13.8): glibc, OpenSSL and libzstd. Every row had status `fixed` and
+a newer version listed. None of the findings were in the Python packages.
+
+**What fixed it.** The fixes were already published but not yet in the
+`python:3.12-slim` image we pulled. I added `apt-get update && apt-get
+upgrade -y` (then cleaned the package lists) to both Dockerfiles. Both scans
+went green on the next run.
+
+**What I would do differently.** Pin the base image by hash and let a bot
+propose updates, so the build does not depend on what Debian published that
+day. Also note that a scan gate makes CI depend on upstream timing: a new
+finding can turn a green pipeline red without any change from me.
+
+## 14. Small traps while setting up CI
+
+- Committed the scan change while still on an old, already merged branch.
+  The commit had never been pushed, so nothing was lost: switching to a new
+  branch and running `git cherry-pick <commit>` copied it across. Check
+  `git branch --show-current` before `git commit`.
+- Searching for how to run Trivy turned up a public supply-chain incident
+  involving its GitHub Action. That changed the plan: actions are now pinned
+  to full commit hashes. See `DECISIONS.md`.

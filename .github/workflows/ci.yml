@@ -33,12 +33,17 @@ jobs:
         with:
           python-version: "3.12"
 
-      # Catches syntax errors in both services. (A real linter comes later.)
+      # Catches syntax errors in both services.
       - name: Check Python files compile
         run: python -m compileall -q app
 
-      - name: Install test tool
-        run: python -m pip install pytest==9.1.1
+      - name: Install test and lint tools
+        run: python -m pip install pytest==9.1.1 ruff==0.17.7
+
+      # Rules come from ruff.toml: real mistakes only (syntax errors,
+      # undefined names, unused imports and variables).
+      - name: Lint
+        run: python -m ruff check app scripts
 
       - name: Run scorer tests
         run: python -m pytest app/scorer -v

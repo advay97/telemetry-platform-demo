@@ -3,31 +3,22 @@
 Everything here runs in the dev container terminal (the prompt starts with
 `(.venv) vscode`), with Docker Desktop running. Check each step before the next.
 
-## 1. Cluster and images
+## 1. Cluster
 
 ```
 kind create cluster --name radar
 kubectl get nodes
-docker images | grep radar
 ```
 
-If the two images are missing, build them. The folders are the same ones that
-`compose.yaml` builds from. This line has not been re-tested:
+The images are not built or loaded by hand any more. The chart points at
+public images in GitHub's container registry
+(`ghcr.io/advay97/radar-scorer` and `radar-generator`, tagged with a commit
+hash), and the cluster pulls them when ArgoCD deploys the chart. This worked
+on the running cluster after the pipeline changed the tag. It has not been
+tried on a brand new cluster yet.
 
-```
-docker build -t radar-scorer:0.1.0 app/scorer
-docker build -t radar-generator:0.1.0 app/generator
-```
-
-Load them into the cluster, then check they arrived:
-
-```
-kind load docker-image radar-scorer:0.1.0 radar-generator:0.1.0 --name radar
-docker exec radar-control-plane crictl images | grep radar
-```
-
-ArgoCD only deploys YAML from Git. It does not build or fetch these images, so
-they must already be on the node.
+For work without internet, build the images with `docker compose build` and
+point the chart at local names. That path is not tested.
 
 ## 2. ArgoCD, pinned to v3.6.6
 

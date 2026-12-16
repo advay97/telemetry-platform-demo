@@ -324,3 +324,23 @@ images are pushed one after the other.
 timing theory fits the evidence but I did not prove it. If it comes back, I
 would compare the first lines of the push log for both images.
 
+## 16. A few failed sends every time the generator starts
+
+**What I saw.** Right after each new generator pod started, its log showed
+`send failed: Connection refused`: 2 lines in the first pod I checked, 4 in
+the pod created by the end-to-end test. They were the first lines after the
+startup message, less than a second of sends at 5 events per second.
+
+**How I found it.** I counted them with `kubectl logs ... | grep -c "send
+failed"`. The count stayed at 4 over the next few minutes, so it is a startup
+blip and not a continuing problem.
+
+**What fixed it.** Nothing yet. I do not know the cause. My first guess was a
+gap while the scorer was being replaced, but the old scorer was still ready at
+that moment, so the guess does not fit. The generator does not retry a failed
+send, so each one is a lost event. For this demo that is acceptable.
+
+**What I would do differently.** Look at it again in Phase 5, when the
+generator's error counter and the scorer's metrics can show exactly when it
+happens.
+

@@ -63,3 +63,4 @@ def score_event(event, phishing_domains, injection_examples):
         if looks_like_injection(text, injection_examples):
             hits.append((80, "prompt_injection"))
     return max(hits)
+import os

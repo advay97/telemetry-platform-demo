@@ -90,7 +90,7 @@ def main():
     start_http_server(METRICS_PORT)
     for sig in (signal.SIGINT, signal.SIGTERM):  # Ctrl+C is SIGINT, Kubernetes stops pods with SIGTERM
         signal.signal(sig, lambda *_: sys.exit(0))
-    print(f"sending {RATE} events/s to {SCORER_URL}, metrics on :{METRICS_PORT}", flush=True)
+    print(f"generator started: sending {RATE} events/s to {SCORER_URL}, metrics on :{METRICS_PORT}", flush=True)
     interval = 1.0 / RATE
     next_at = time.monotonic()
     while True:

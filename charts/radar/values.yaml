@@ -11,7 +11,7 @@ scorer:
   port: 8000
   image:
     repository: ghcr.io/advay97/radar-scorer
-    tag: "b5df9b9"
+    tag: "b04244a"
     pullPolicy: IfNotPresent  # use the local copy if it is there
   # Starting guesses. We measure real usage later and adjust.
   resources:
@@ -28,7 +28,7 @@ generator:
   metricsPort: 9100
   image:
     repository: ghcr.io/advay97/radar-generator
-    tag: "b5df9b9"
+    tag: "b04244a"
     pullPolicy: IfNotPresent
   resources:
     requests:

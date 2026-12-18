@@ -38,5 +38,11 @@ generator:
       cpu: 100m
       memory: 96Mi
 
+# Scrape settings for Prometheus. Needs the monitoring app (gitops/apps/monitoring.yaml)
+# to be installed first, because it provides the ServiceMonitor and PodMonitor kinds.
+monitoring:
+  enabled: true
+  interval: 15s
+
 lists:
   mountPath: /data  # where the lists appear inside the pods

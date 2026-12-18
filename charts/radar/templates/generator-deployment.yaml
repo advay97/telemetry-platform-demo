@@ -37,7 +37,8 @@ spec:
           image: "{{ .Values.generator.image.repository }}:{{ .Values.generator.image.tag }}"
           imagePullPolicy: {{ .Values.generator.image.pullPolicy }}
           ports:
-            - containerPort: {{ .Values.generator.metricsPort }}
+            - name: metrics
+              containerPort: {{ .Values.generator.metricsPort }}
           env:
             - name: SCORER_URL
               value: http://{{ .Release.Name }}-scorer:{{ .Values.scorer.port }}/events

@@ -1,0 +1,39 @@
+{{- if .Values.monitoring.enabled }}
+# Tells Prometheus (from the monitoring app) what to scrape.
+# These two kinds only exist once the monitoring app has installed its CRDs.
+# If you run this chart without it, set monitoring.enabled to false.
+---
+# The scorer has a Service, so a ServiceMonitor finds its pods through it.
+# With 1 to 4 replicas, every pod becomes its own scrape target.
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata:
+  name: {{ .Release.Name }}-scorer
+  labels:
+    app: scorer
+spec:
+  selector:
+    matchLabels:
+      app: scorer
+  endpoints:
+    - port: http
+      path: /metrics
+      interval: {{ .Values.monitoring.interval }}
+---
+# The generator has no Service (nothing calls it), so a PodMonitor scrapes its
+# pods directly, using the named container port.
+apiVersion: monitoring.coreos.com/v1
+kind: PodMonitor
+metadata:
+  name: {{ .Release.Name }}-generator
+  labels:
+    app: generator
+spec:
+  selector:
+    matchLabels:
+      app: generator
+  podMetricsEndpoints:
+    - port: metrics
+      path: /metrics
+      interval: {{ .Values.monitoring.interval }}
+{{- end }}

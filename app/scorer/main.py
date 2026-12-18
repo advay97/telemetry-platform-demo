@@ -25,7 +25,7 @@ SCORING_SECONDS = Histogram(
 )
 EVENT_LAG_SECONDS = Histogram(
     "radar_event_lag_seconds", "Seconds from event creation to scored (the SLO)",
-    buckets=(0.1, 0.25, 0.5, 1, 2, 5, 10, 30, 60),
+    buckets=(0.005, 0.01, 0.025, 0.05, 0.1, 0.25, 0.5, 1, 2, 5, 10, 30, 60),
 )
 for _label in LABELS:
     EVENTS_SCORED.labels(_label)  # create each series at 0, so graphs start at 0 not "no data"

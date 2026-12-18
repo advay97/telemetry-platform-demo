@@ -1,0 +1,97 @@
+# Monitoring: Prometheus (collects and stores metrics), Grafana (dashboards)
+# and Alertmanager (sends alerts), from the public kube-prometheus-stack
+# Helm chart. The chart version is pinned (96.8.1, which installs the
+# Prometheus Operator v0.96.0).
+#
+# KIND ONLY, sized for a laptop: short data retention, small memory limits,
+# no storage volume (metrics are lost if the Prometheus pod restarts), and the
+# four control-plane monitors are off because kind does not expose those
+# metrics, so they would show as down and fire alerts all the time.
+#
+# No password is set here. Grafana creates its own admin password and keeps it
+# in a Kubernetes secret in the "monitoring" namespace.
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: monitoring
+  namespace: argocd
+spec:
+  project: default
+  source:
+    repoURL: https://prometheus-community.github.io/helm-charts
+    chart: kube-prometheus-stack
+    targetRevision: 96.8.1
+    helm:
+      valuesObject:
+        # Turn off monitors for parts kind does not expose, and the alert
+        # rules that go with them.
+        kubeEtcd:
+          enabled: false
+        kubeScheduler:
+          enabled: false
+        kubeControllerManager:
+          enabled: false
+        kubeProxy:
+          enabled: false
+        defaultRules:
+          rules:
+            etcd: false
+            kubeSchedulerAlerting: false
+            kubeSchedulerRecording: false
+            kubeControllerManager: false
+            kubeProxy: false
+
+        prometheus:
+          prometheusSpec:
+            retention: 2d
+            # By default Prometheus only picks up monitors and rules that carry
+            # this chart's own label. false = pick up ours too (radar chart and
+            # observability/).
+            serviceMonitorSelectorNilUsesHelmValues: false
+            podMonitorSelectorNilUsesHelmValues: false
+            ruleSelectorNilUsesHelmValues: false
+            resources:
+              requests:
+                cpu: 100m
+                memory: 400Mi
+              limits:
+                memory: 800Mi
+
+        alertmanager:
+          alertmanagerSpec:
+            resources:
+              requests:
+                cpu: 10m
+                memory: 32Mi
+              limits:
+                memory: 128Mi
+
+        grafana:
+          resources:
+            requests:
+              cpu: 50m
+              memory: 128Mi
+            limits:
+              memory: 300Mi
+
+        prometheusOperator:
+          # The admission webhook adds jobs and certificates that often fight
+          # with ArgoCD. Not needed on a lab cluster.
+          admissionWebhooks:
+            enabled: false
+          resources:
+            requests:
+              cpu: 50m
+              memory: 64Mi
+            limits:
+              memory: 128Mi
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: monitoring
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=true     # make the monitoring namespace if it is missing
+      - ServerSideApply=true     # this chart's CRDs are too big for the normal apply

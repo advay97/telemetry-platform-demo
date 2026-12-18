@@ -76,8 +76,12 @@ spec:
 
         prometheusOperator:
           # The admission webhook adds jobs and certificates that often fight
-          # with ArgoCD. Not needed on a lab cluster.
+          # with ArgoCD. Not needed on a lab cluster. The operator's own TLS
+          # setting needs the certificate that webhook job makes, so it goes
+          # off too (the chart refuses to render with one on and the other off).
           admissionWebhooks:
+            enabled: false
+          tls:
             enabled: false
           resources:
             requests:

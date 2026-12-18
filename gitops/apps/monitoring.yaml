@@ -72,7 +72,7 @@ spec:
               cpu: 50m
               memory: 128Mi
             limits:
-              memory: 300Mi
+              memory: 512Mi
 
         prometheusOperator:
           # The admission webhook adds jobs and certificates that often fight

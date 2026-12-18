@@ -2,7 +2,8 @@
 
 Each entry: what I saw, how I found the cause, what fixed it, and what I
 would do differently. Entries 1 to 12 happened on the local kind
-cluster. Later entries come from the CI pipeline.
+cluster. Entries 13 to 16 come from the CI pipeline. Entries 17 and later
+come from Phase 5 (monitoring).
 
 ## 1. metrics-server stuck in ContainerCreating
 
@@ -344,3 +345,65 @@ send, so each one is a lost event. For this demo that is acceptable.
 generator's error counter and the scorer's metrics can show exactly when it
 happens.
 
+
+## 17. The monitoring app would not render
+
+**What I saw.** After merging `gitops/apps/monitoring.yaml`, ArgoCD showed
+the `monitoring` app with sync status `Unknown` and the namespace had no pods
+at all. Nothing was broken in the cluster, because nothing had been installed.
+
+**How I found it.** I read the problems ArgoCD attaches to the app with
+`kubectl get application monitoring -n argocd -o jsonpath='{.status.conditions}'`.
+The message came from Helm: the operator's TLS setting was on, but I had
+turned off the admission webhook job that creates the certificate it needs.
+
+**What fixed it.** One more setting, `prometheusOperator.tls.enabled: false`.
+The chart refuses to render with one of the two on and the other off, and the
+error message named both options.
+
+**What I would do differently.** Render the chart on my own machine before
+merging. I did that for the next change (`helm lint` and `helm template`) and
+it is much faster than waiting for ArgoCD to tell me.
+
+## 18. Grafana slow to start and restarting
+
+**What I saw.** Grafana sat at `2/3` ready for more than 10 minutes after the
+first sync and restarted 5 times. Later it went back to `2/3` for a while and
+restarted a sixth time, while the app showed `Progressing`.
+
+**How I found it.** `kubectl describe pod` showed the liveness and readiness
+checks timing out. The Grafana log was full of `context deadline exceeded` and
+`database is locked`, even for its own calls to itself. `kubectl top` showed
+it using 275Mi of its 300Mi memory limit with almost no CPU, so it was waiting,
+not working. Task Manager on the laptop showed memory at 93% (about 1 GB
+free of 16 GB) and the disk at 100% in bursts.
+
+**What fixed it.** I raised Grafana's memory limit to 512Mi and closed other
+programs. The new pod had 0 restarts after its first few minutes. That is too
+short to call it fixed, so I will check the restart count again later.
+
+**What I would do differently.** Check the laptop's own RAM before sizing a
+stack, not only the memory inside the Docker VM. The monitoring stack added
+about 2.4 GiB to the node, more than my 1 to 2 GiB estimate. The likely cause
+is the laptop running out of memory plus a tight limit, but I have not
+proven which of the two mattered more.
+
+## 19. The p99 latency was stuck at 0.099 seconds
+
+**What I saw.** The first p99 graph for `radar_event_lag_seconds` read a flat
+0.099, which looked like 99 milliseconds.
+
+**How I found it.** The smallest bucket edge in the histogram was 0.1 seconds,
+and 0.099 is exactly 0.99 times 0.1. When every event falls in the first
+bucket, Prometheus spreads them evenly inside it, so the 99th percentile
+comes out as 99% of the bucket's width. The number says "under 0.1 seconds"
+and nothing more.
+
+**What fixed it.** I added finer buckets (0.005, 0.01, 0.025 and 0.05 seconds)
+to the scorer. After the new pod ran for a few minutes, p99 read about 0.009
+to 0.014 seconds, so about 10 milliseconds. Even that sits just under a bucket
+edge, so I describe it as "p99 under 25 ms", not as an exact figure.
+
+**What I would do differently.** Choose bucket edges around the values I
+expect before shipping a latency histogram, and treat any percentile that
+equals a bucket edge times the quantile as a sign the buckets are too coarse.

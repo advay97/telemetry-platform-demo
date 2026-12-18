@@ -1,0 +1,87 @@
+# The SLO and the alerts for Shadow AI Radar.
+#
+# SLO: 99% of events are scored within 2 seconds of being created, measured
+# over 28 days. That leaves an "error budget" of 1% (0.01) of events that may
+# be slower. 2 seconds is one of the scorer's histogram bucket edges, so the
+# count is exact, not estimated.
+#
+# Burn rate = how fast the budget is being used. 1 means the budget would last
+# exactly the whole window. 14.4 means it would be gone in about 2 days.
+# The alert thresholds (14.4 and 6) and the paired windows (1h with 5m, and 6h
+# with 30m) are the commonly used values from Google's SRE workbook, for a
+# window of about a month.
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: radar-slo
+  namespace: monitoring
+spec:
+  groups:
+    # The SLI: the share of events scored within 2 seconds, over several windows.
+    - name: radar-slo-recording
+      rules:
+        - record: radar:event_lag_good:ratio_rate5m
+          expr: |
+            sum(rate(radar_event_lag_seconds_bucket{le="2.0"}[5m]))
+            / sum(rate(radar_event_lag_seconds_count[5m]))
+        - record: radar:event_lag_good:ratio_rate30m
+          expr: |
+            sum(rate(radar_event_lag_seconds_bucket{le="2.0"}[30m]))
+            / sum(rate(radar_event_lag_seconds_count[30m]))
+        - record: radar:event_lag_good:ratio_rate1h
+          expr: |
+            sum(rate(radar_event_lag_seconds_bucket{le="2.0"}[1h]))
+            / sum(rate(radar_event_lag_seconds_count[1h]))
+        - record: radar:event_lag_good:ratio_rate6h
+          expr: |
+            sum(rate(radar_event_lag_seconds_bucket{le="2.0"}[6h]))
+            / sum(rate(radar_event_lag_seconds_count[6h]))
+
+    - name: radar-alerts
+      rules:
+        # Each SLO alert needs a long AND a short window to agree. The long one
+        # shows it is serious, the short one shows it is still happening now.
+        - alert: RadarSLOFastBurn
+          expr: |
+            (1 - radar:event_lag_good:ratio_rate1h) > (14.4 * 0.01)
+            and
+            (1 - radar:event_lag_good:ratio_rate5m) > (14.4 * 0.01)
+          for: 2m
+          labels:
+            severity: page
+          annotations:
+            summary: "Scoring is slow: the error budget is burning very fast"
+            description: "More than 14.4% of events took over 2 seconds in the last hour and still do in the last 5 minutes."
+
+        - alert: RadarSLOSlowBurn
+          expr: |
+            (1 - radar:event_lag_good:ratio_rate6h) > (6 * 0.01)
+            and
+            (1 - radar:event_lag_good:ratio_rate30m) > (6 * 0.01)
+          for: 15m
+          labels:
+            severity: ticket
+          annotations:
+            summary: "Scoring is slow: the error budget is burning steadily"
+            description: "More than 6% of events took over 2 seconds in the last 6 hours and still do in the last 30 minutes."
+
+        # The lag metric only sees events that reach the scorer. Events that
+        # fail to send never show up there, so this watches the generator side.
+        - alert: RadarGeneratorSendErrors
+          expr: |
+            sum(rate(radar_generator_events_sent_total{result="error"}[5m]))
+            / sum(rate(radar_generator_events_sent_total[5m])) > 0.05
+          for: 2m
+          labels:
+            severity: page
+          annotations:
+            summary: "The generator cannot deliver events to the scorer"
+            description: "More than 5% of sends failed over the last 5 minutes."
+
+        - alert: RadarPodRestarting
+          expr: increase(kube_pod_container_status_restarts_total{namespace="radar"}[10m]) >= 3
+          labels:
+            severity: ticket
+          annotations:
+            summary: "A radar container restarted 3 or more times in 10 minutes"
+            description: "Pod {{ $labels.pod }}, container {{ $labels.container }}. Likely crash-looping."

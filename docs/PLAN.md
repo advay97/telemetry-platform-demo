@@ -45,11 +45,14 @@ Done when: a code change reaches a running pod with no manual steps.
 Checked on 2026-12-15: about 5 minutes from merge to ready pods (about 2 in the pipeline, about 3 waiting for ArgoCD to notice the commit).
 
 ## Phase 5: Observability and SRE habits
-- [ ] Prometheus and Grafana via Helm, one dashboard (request rate, errors, latency, SLO status)
-- [ ] SLO and alert rules in `observability/`
-- [ ] Inject a failure, let the alert fire, fix it, write `docs/postmortems/001.md`
+- [x] Prometheus and Grafana via Helm, one dashboard (request rate, errors, latency, SLO status)
+- [x] SLO and alert rules in `observability/`
+- [x] Inject a failure, let the alert fire, fix it, write `docs/postmortems/001.md`
+- [ ] Follow-up from the postmortem: make the SLI count failed sends as bad events, so a total outage shows up in the SLO
+- [ ] Follow-up from the postmortem: alert when the scorer has no ready pods
 
 Done when: the postmortem can be walked through in about three minutes.
+Checked on 2026-12-18: the test outage lasted 7 min 11 s, the send-error alert fired about 3 minutes in, and about 450 events were lost. The SLO alerts stayed silent, which is the main finding.
 
 ## Phase 6: Cloud with Terraform and Terragrunt
 - [ ] FIRST: set a billing alert on the GCP project

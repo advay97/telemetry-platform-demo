@@ -18,24 +18,29 @@ metadata:
 spec:
   groups:
     # The SLI: the share of events scored within 2 seconds, over several windows.
+    # The top is events scored in time (counted by the scorer). The bottom is
+    # every event the generator tried to send, good or failed. So an event that
+    # never reaches the scorer counts as bad. "or vector(0)" makes the top 0
+    # instead of "no data" when the scorer is gone, so a total outage reads as
+    # 0%, not as a blank. (See docs/postmortems/001.md.)
     - name: radar-slo-recording
       rules:
         - record: radar:event_lag_good:ratio_rate5m
           expr: |
-            sum(rate(radar_event_lag_seconds_bucket{le="2.0"}[5m]))
-            / sum(rate(radar_event_lag_seconds_count[5m]))
+            (sum(rate(radar_event_lag_seconds_bucket{le="2.0"}[5m])) or vector(0))
+            / sum(rate(radar_generator_events_sent_total[5m]))
         - record: radar:event_lag_good:ratio_rate30m
           expr: |
-            sum(rate(radar_event_lag_seconds_bucket{le="2.0"}[30m]))
-            / sum(rate(radar_event_lag_seconds_count[30m]))
+            (sum(rate(radar_event_lag_seconds_bucket{le="2.0"}[30m])) or vector(0))
+            / sum(rate(radar_generator_events_sent_total[30m]))
         - record: radar:event_lag_good:ratio_rate1h
           expr: |
-            sum(rate(radar_event_lag_seconds_bucket{le="2.0"}[1h]))
-            / sum(rate(radar_event_lag_seconds_count[1h]))
+            (sum(rate(radar_event_lag_seconds_bucket{le="2.0"}[1h])) or vector(0))
+            / sum(rate(radar_generator_events_sent_total[1h]))
         - record: radar:event_lag_good:ratio_rate6h
           expr: |
-            sum(rate(radar_event_lag_seconds_bucket{le="2.0"}[6h]))
-            / sum(rate(radar_event_lag_seconds_count[6h]))
+            (sum(rate(radar_event_lag_seconds_bucket{le="2.0"}[6h])) or vector(0))
+            / sum(rate(radar_generator_events_sent_total[6h]))
 
     - name: radar-alerts
       rules:
@@ -77,6 +82,17 @@ spec:
           annotations:
             summary: "The generator cannot deliver events to the scorer"
             description: "More than 5% of sends failed over the last 5 minutes."
+
+        # Kubernetes knows at once when the scorer has no ready pod. The HPA
+        # cannot scale up from zero, so a person has to act.
+        - alert: RadarScorerNoReadyPods
+          expr: kube_deployment_status_replicas_available{namespace="radar", deployment="radar-scorer"} == 0
+          for: 1m
+          labels:
+            severity: page
+          annotations:
+            summary: "The scorer has no ready pods"
+            description: "No events are being scored. The autoscaler cannot recover from zero, so scale radar-scorer up by hand."
 
         - alert: RadarPodRestarting
           expr: increase(kube_pod_container_status_restarts_total{namespace="radar"}[10m]) >= 3

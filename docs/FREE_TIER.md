@@ -16,3 +16,10 @@
 
 Order of work: laptop first (always free), then one cloud run, then destroy.
 Every cloud step: billing alert first, `terraform destroy` last.
+
+## Checked on 2027-01-01 (GCP trial signup)
+
+- The trial showed $300 in credit and 90 days. A first Google account had already used its trial and was not eligible; a second personal account was.
+- Signup asked for a one-time $30 prepayment on the card. It appears as a credit, with a "Request a refund" button. The dialog said it is refundable if the billing account is closed. Whether the refund really arrives is not known yet. The result will be recorded in `docs/PHASE6_PROOF.md`.
+- Budget alerts only notify. They do not stop spending, and they can lag by up to about a day.
+- Not re-checked: whether `us-central1` still counts for the Cloud Storage free tier, and the price of the node machines.

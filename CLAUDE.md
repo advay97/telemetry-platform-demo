@@ -30,11 +30,11 @@ app/generator/     fake event producer (Python)
 app/scorer/        reads events, scores risk, exposes /metrics (Python)
 charts/radar/      Helm chart
 gitops/            ArgoCD Applications (app of apps)
-infra/modules/     Terraform modules (vpc, gke, pubsub, bigquery, iam)
+infra/modules/     Terraform modules (vpc, iam, gke, workload-identity, bucket, bigquery, pubsub), each with a README
 infra/live/        Terragrunt dev and prod
 observability/     Prometheus rules, Grafana dashboards, SLO notes
 scripts/           data download and event generator
-docs/              brief, plan, rules, field guide, postmortems
+docs/              brief, plan, rules, decisions, proof index, field guide, postmortems
 docs/field-guide/  interactive guide, built at the end from BLUEPRINT.md
 .github/workflows/ CI
 ```

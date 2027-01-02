@@ -59,9 +59,13 @@ Checked on 2026-12-18: the test outage lasted 7 min 11 s, the send-error alert f
 - [x] FIRST: set a billing alert on the GCP project
 - [x] Type the first Terraform module yourself (a VPC). Claude Code reviews it afterwards
 - [ ] Modules: vpc, gke, iam, pubsub, bigquery. Terragrunt dev and prod folders, so one module serves both
+  Progress 2027-01-01: `vpc` applied and destroyed once as a rehearsal. `iam`, `workload-identity`, `gke`, `bucket`, `bigquery` and `pubsub` are written, validated and planned (26 resources across 7 units, nothing applied). The `prod` folder is still empty.
 - [ ] No Bigtable (no free tier), BigQuery does the storage. One cluster only. Do not click Upgrade on the trial
 - [ ] A Cloud Storage bucket module, and a read-only identity for it through the iam module and Workload Identity (no stored keys). Publish the real lists to the bucket, then switch the chart from the ConfigMap to an init container that copies them from the bucket. Check the Cloud Storage free tier first
+- [ ] App change so the cloud services are really used: the scorer publishes scored events to Pub/Sub (behind a setting, so local runs still work), and a BigQuery subscription stores them
+- [ ] Chart changes: Kubernetes service accounts for Workload Identity, and the init container that copies the lists from the bucket
 - [ ] Apply once, deploy through ArgoCD, take screenshots, run `terraform destroy` the same day
+  Proof is collected in `docs/PHASE6_PROOF.md` as we go.
 
 Done when: the destroy finished clean and the bill reads about zero.
 

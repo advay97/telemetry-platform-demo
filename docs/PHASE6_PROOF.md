@@ -40,19 +40,42 @@ A running record of what was built on Google Cloud, with the evidence. Rules for
 | Rehearsal destroy | `terragrunt destroy` at 00:57:09, finished 00:57:52. Subnet removed in 21 s, network in 22 s. Total about 43 s. 2 destroyed. | terminal output |
 | What it proved | Login, APIs, remote state in the bucket, and a clean destroy all work end to end before the real run. A VPC and subnet are not billed as far as I know (not yet checked against the pricing page). | |
 
+### 2027-01-01 evening: six more modules, Terragrunt units, and a plan of everything (nothing applied)
+
+Times are UTC. Project ID and project number are masked as `<PROJECT_ID>` and `<PROJECT_NUMBER>`.
+
+| What | Result |
+|---|---|
+| Rehearsal cleanup check | `gcloud compute networks list` after the rehearsal destroy showed only Google's built-in `default` network. `radar-dev` was gone. |
+| Modules written | `gke`, `iam`, `workload-identity`, `bucket`, `bigquery`, `pubsub`. Each has `versions.tf`, `variables.tf`, `main.tf`, `outputs.tf`. |
+| `terraform validate`, each module | All six: "Success! The configuration is valid." `gke` also shows one deprecation warning (see below). |
+| Terragrunt units | Seven units under `infra/live/dev/`: vpc, iam, gke, workload-identity, bucket, bigquery, pubsub. Dependencies: gke needs vpc and iam; workload-identity needs gke and iam; bucket needs iam; pubsub needs bigquery and iam. |
+| Multi-unit command | `terragrunt --help` lists `run` and no `run-all`. `terragrunt run --all plan` worked. |
+| `terragrunt plan` on `iam` alone | 7 to add, 0 to change, 0 to destroy (3 service accounts, 4 node roles). |
+| `terragrunt run --all plan`, all units | 7 of 7 succeeded in 38 s (04:32:34 to 04:33:12). Nothing was created. |
+| Plan counts per unit | vpc 2, iam 7, bigquery 2, bucket 6, gke 2, pubsub 5, workload-identity 2. Total **26 to add, 0 to change, 0 to destroy**. |
+
+Things the plan shows that are not real yet:
+- Units that depend on others were planned with mock values (for example a fake node service account), because nothing is applied. Real values appear only on apply.
+- The plan cannot tell us whether Google's Pub/Sub service account exists yet (needed for the BigQuery subscription), whether the bucket region is covered by the free tier, or how long the cluster takes to create. Those are checked on apply day.
+
+Known warning (kept on purpose): the provider says `remove_default_node_pool` is deprecated on newer cluster versions (1.36.4+) and suggests omitting `initial_node_count` instead. The current form still plans fine. If apply complains, switch to the newer form.
+
 ### Mistakes and corrections (kept on purpose)
 
 - I guessed the Google provider was on major version 7. `terraform init` installed 8.12.0, so the current major was 8.
 - The first `versions.tf` had a syntax slip (`version >= "..."` instead of `version = ">= ..."`). Caught by reading the file and by `init`.
 - Reading the two secondary range names back with list positions `[0]` and `[1]` would break silently if the blocks were reordered. Replaced with a `locals` block, so the names are typed once.
 - Git commands were first run from a sub folder, so paths did not match. Run Git from the repo root.
+- Command syntax: I had not confirmed `run --all` versus `run-all` for Terragrunt 1.2.4. Read `terragrunt --help`, then used `run --all`.
 
 ## Still to build
 
-- [ ] `gke` module (Standard zonal cluster, one node pool, Workload Identity on, deletion protection off)
-- [ ] `iam` module (service accounts, Workload Identity bindings, read-only bucket access, no stored keys)
-- [ ] Cloud Storage bucket module for the real lists
-- [ ] `pubsub` and `bigquery` modules, and the app change that uses them
+- [x] `gke` module (Standard zonal cluster, one node pool, Workload Identity on, deletion protection off): written, validated, planned
+- [x] `iam` and `workload-identity` modules (service accounts, Workload Identity bindings, read-only bucket access, no stored keys): written, validated, planned
+- [x] Cloud Storage bucket module for the real lists: written, validated, planned
+- [x] `pubsub` and `bigquery` modules: written, validated, planned
+- [ ] The app change that publishes to Pub/Sub (behind a setting), and the chart changes (service accounts, init container)
 - [ ] Apply once, deploy through ArgoCD, capture the proof below, destroy the same day
 
 ## Proof to capture on apply day

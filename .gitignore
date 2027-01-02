@@ -8,3 +8,5 @@ data/events.jsonl
 __pycache__/
 .venv/
 .pytest_cache/
+.terragrunt-cache/
+.terragrunt-cache/

@@ -56,8 +56,8 @@ Re-tested on 2027-01-01 (UTC) after the fixes: a 4 min 28 s outage showed in the
 Checked on 2026-12-18: the test outage lasted 7 min 11 s, the send-error alert fired about 3 minutes in, and about 450 events were lost. The SLO alerts stayed silent, which is the main finding.
 
 ## Phase 6: Cloud with Terraform and Terragrunt
-- [ ] FIRST: set a billing alert on the GCP project
-- [ ] Type the first Terraform module yourself (a VPC). Claude Code reviews it afterwards
+- [x] FIRST: set a billing alert on the GCP project
+- [x] Type the first Terraform module yourself (a VPC). Claude Code reviews it afterwards
 - [ ] Modules: vpc, gke, iam, pubsub, bigquery. Terragrunt dev and prod folders, so one module serves both
 - [ ] No Bigtable (no free tier), BigQuery does the storage. One cluster only. Do not click Upgrade on the trial
 - [ ] A Cloud Storage bucket module, and a read-only identity for it through the iam module and Workload Identity (no stored keys). Publish the real lists to the bucket, then switch the chart from the ConfigMap to an init container that copies them from the bucket. Check the Cloud Storage free tier first
